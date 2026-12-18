@@ -1,0 +1,39 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: versatile-ants-exam-core
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:versatile_ants_exam}
+    username: ${POSTGRES_USER:exam_admin}
+    password: ${POSTGRES_PASSWORD:exam_secret_change_me}
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 5
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 64
+          max-idle: 16
+
+exam:
+  delivery:
+    node-id: ${EXAM_CENTER_NODE_ID:CLOUD-PRIMARY-01}
+    sync-stream-key: attempt:sync:stream
+    sync-consumer-group: postgres-persistence-group
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}

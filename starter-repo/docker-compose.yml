@@ -1,0 +1,103 @@
+version: "3.9"
+
+# ==============================================================================
+# Versatile Ants Local Exam Center Node (GOVT_PXE_LAN / Air-Gapped Ready)
+# Orchestrates Spring Boot 3.x API, Next.js 14 UI, PostgreSQL 16, and Redis 7
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: va-center-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-versatile_ants_exam}
+      POSTGRES_USER: ${POSTGRES_USER:-exam_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exam_secret_change_me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_center_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-exam_admin} -d ${POSTGRES_DB:-versatile_ants_exam}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - exam_center_lan
+
+  redis:
+    image: redis:7-alpine
+    container_name: va-center-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_center_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - exam_center_lan
+
+  spring-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: va-center-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-versatile_ants_exam}
+      POSTGRES_USER: ${POSTGRES_USER:-exam_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exam_secret_change_me}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      EXAM_CENTER_NODE_ID: ${EXAM_CENTER_NODE_ID:-DELHI-CENTER-042}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - exam_center_lan
+
+  nextjs-ui:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+    container_name: va-center-ui
+    restart: unless-stopped
+    depends_on:
+      spring-api:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+    ports:
+      - "3000:3000"
+    networks:
+      - exam_center_lan
+
+volumes:
+  pg_center_data:
+  redis_center_data:
+
+networks:
+  exam_center_lan:
+    driver: bridge

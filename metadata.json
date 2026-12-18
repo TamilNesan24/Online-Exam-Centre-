@@ -1,0 +1,6 @@
+{
+  "name": "VeritasAssess",
+  "description": "Institutional assessment, exam authoring, and strict web lockdown proctoring platform.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
